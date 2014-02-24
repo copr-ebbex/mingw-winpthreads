@@ -1,7 +1,7 @@
 %?mingw_package_header
 
-%global snapshot_date 20140124
-%global snapshot_rev 6460
+%global snapshot_date 20140224
+%global snapshot_rev 6497
 %global branch trunk
 
 # Run the testsuite
@@ -9,7 +9,7 @@
 
 Name:           mingw-winpthreads
 Version:        3.1.999
-Release:        0.2.%{branch}.r%{snapshot_rev}.%{snapshot_date}%{?dist}
+Release:        0.3.%{branch}.r%{snapshot_rev}.%{snapshot_date}%{?dist}
 Summary:        MinGW pthread library
 # The main license of winpthreads is MIT, but parts of this library
 # are derived from the "Posix Threads library for Microsoft Windows"
@@ -206,6 +206,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Mon Feb 24 2014 Erik van Pienbroek <epienbro@fedoraproject.org> - 3.1.999-0.3.trunk.r6497.20140224
+- Update to r6497 (20140224 snapshot)
+
 * Fri Jan 24 2014 Erik van Pienbroek <epienbro@fedoraproject.org> - 3.1.999-0.2.trunk.r6460.20140124
 - Update to r6460 (20140124 snapshot)
 
