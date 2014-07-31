@@ -1,7 +1,7 @@
 %?mingw_package_header
 
-%global snapshot_date 20140524
-%global snapshot_rev 502c72047e68fecf07f628628b75296863ff5b35
+%global snapshot_date 20140730
+%global snapshot_rev ec1ff7764fbea4eefbb290c9ba888af3386ede8e
 %global snapshot_rev_short %(echo %snapshot_rev | cut -c1-6)
 %global branch trunk
 
@@ -10,7 +10,7 @@
 
 Name:           mingw-winpthreads
 Version:        3.1.999
-Release:        0.6.%{branch}.git%{snapshot_rev_short}.%{snapshot_date}%{?dist}
+Release:        0.7.%{branch}.git%{snapshot_rev_short}.%{snapshot_date}%{?dist}
 Summary:        MinGW pthread library
 # The main license of winpthreads is MIT, but parts of this library
 # are derived from the "Posix Threads library for Microsoft Windows"
@@ -207,6 +207,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Wed Jul 30 2014 Erik van Pienbroek <epienbro@fedoraproject.org> - 3.1.999-0.7.trunk.gitec1ff7.20140730
+- Update to 20140730 snapshot (git rev ec1ff7)
+
 * Sat Jun 07 2014 Fedora Release Engineering <rel-eng@lists.fedoraproject.org> - 3.1.999-0.6.trunk.git502c72.20140524
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_21_Mass_Rebuild
 
