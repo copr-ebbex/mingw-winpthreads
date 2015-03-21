@@ -5,14 +5,14 @@
 #%%global snapshot_rev_short %(echo %snapshot_rev | cut -c1-6)
 #%%global branch trunk
 
-%global pre rc3
+#%%global pre rc3
 
 # Run the testsuite
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        4.0
-Release:        0.2.%{pre}%{?dist}
+Version:        4.0.0
+Release:        1%{?dist}
 Summary:        MinGW pthread library
 # The main license of winpthreads is MIT, but parts of this library
 # are derived from the "Posix Threads library for Microsoft Windows"
@@ -209,6 +209,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Sat Mar 21 2015 Erik van Pienbroek <epienbro@fedoraproject.org> - 4.0.0-1
+- Update to 4.0.0
+
 * Sat Mar  7 2015 Erik van Pienbroek <epienbro@fedoraproject.org> - 4.0-0.2.rc3
 - Update to 4.0rc3
 
