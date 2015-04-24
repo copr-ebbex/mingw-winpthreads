@@ -11,7 +11,7 @@
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        4.0.1
+Version:        4.0.2
 Release:        1%{?dist}
 Summary:        MinGW pthread library
 # The main license of winpthreads is MIT, but parts of this library
@@ -209,6 +209,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Fri Apr 24 2015 Erik van Pienbroek <epienbro@fedoraproject.org> - 4.0.2-1
+- Update to 4.0.2
+
 * Sun Mar 29 2015 Erik van Pienbroek <epienbro@fedoraproject.org> - 4.0.1-1
 - Update to 4.0.1
 
