@@ -5,14 +5,14 @@
 #%%global snapshot_rev_short %(echo %snapshot_rev | cut -c1-6)
 #%%global branch trunk
 
-%global pre rc2
+#%%global pre rc2
 
 # Run the testsuite
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        5.0
-Release:        0.1.rc2%{?dist}
+Version:        5.0.0
+Release:        1%{?dist}
 Summary:        MinGW pthread library
 # The main license of winpthreads is MIT, but parts of this library
 # are derived from the "Posix Threads library for Microsoft Windows"
@@ -209,6 +209,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Wed Oct 26 2016 Kalev Lember <klember@redhat.com> - 5.0.0-1
+- Update to 5.0.0
+
 * Sun Mar 27 2016 Erik van Pienbroek <epienbro@fedoraproject.org> - 5.0-0.1.rc2
 - Update to 5.0-rc2
 
