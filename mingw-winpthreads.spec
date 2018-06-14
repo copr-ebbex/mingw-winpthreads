@@ -11,8 +11,8 @@
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        5.0.2
-Release:        3%{?dist}
+Version:        5.0.3
+Release:        1%{?dist}
 Summary:        MinGW pthread library
 
 # The main license of winpthreads is MIT, but parts of this library
@@ -30,9 +30,6 @@ Source0:        http://sourceforge.net/code-snapshots/git/m/mi/mingw-w64/mingw-w
 %else
 Source0:        http://downloads.sourceforge.net/mingw-w64/mingw-w64-v%{version}%{?pre:-%{pre}}.tar.bz2
 %endif
-
-# Backported from upstream
-Patch0:         0001-winpthreads-src-dll_math.c-Implement-__divmoddi4-for.patch
 
 BuildArch:      noarch
 
@@ -135,8 +132,6 @@ unzip %{S:0}
 %setup -q -n mingw-w64-v%{version}%{?pre:-%{pre}}
 %endif
 
-%patch0 -p1
-
 
 %build
 pushd mingw-w64-libraries/winpthreads
@@ -212,6 +207,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Thu Jun 14 2018 Sandro Mani <manisandro@gmail.com> - 5.0.3-1
+- Update to 5.0.3
+
 * Thu Feb 08 2018 Fedora Release Engineering <releng@fedoraproject.org> - 5.0.2-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
 
