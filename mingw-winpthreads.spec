@@ -11,7 +11,7 @@
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        5.0.3
+Version:        5.0.4
 Release:        1%{?dist}
 Summary:        MinGW pthread library
 
@@ -207,6 +207,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Mon Jul 09 2018 Kalev Lember <klember@redhat.com> - 5.0.4-1
+- Update to 5.0.4
+
 * Thu Jun 14 2018 Sandro Mani <manisandro@gmail.com> - 5.0.3-1
 - Update to 5.0.3
 
