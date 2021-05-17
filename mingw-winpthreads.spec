@@ -11,8 +11,8 @@
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        8.0.0
-Release:        2%{?dist}
+Version:        8.0.2
+Release:        1%{?dist}
 Summary:        MinGW pthread library
 
 # The main license of winpthreads is MIT, but parts of this library
@@ -208,6 +208,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Mon May 17 2021 Sandro Mani <manisandro@gmail.com> - 8.0.2-1
+- Update to 8.0.2
+
 * Tue Jan 26 2021 Fedora Release Engineering <releng@fedoraproject.org> - 8.0.0-2
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_34_Mass_Rebuild
 
