@@ -1,4 +1,4 @@
-%?mingw_package_header
+%{?mingw_package_header}
 
 #%%global snapshot_date 20160204
 #%%global snapshot_rev 38410ad06264949efcb331f7a63575c6be31c5e4
@@ -11,7 +11,7 @@
 %global enable_tests 0
 
 Name:           mingw-winpthreads
-Version:        8.0.2
+Version:        9.0.0
 Release:        1%{?dist}
 Summary:        MinGW pthread library
 
@@ -208,6 +208,9 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Fri Jul 09 2021 Sandro Mani <manisandro@gmail.com> - 9.0.0-1
+- Update to 9.0.0
+
 * Mon May 17 2021 Sandro Mani <manisandro@gmail.com> - 8.0.2-1
 - Update to 8.0.2
 
