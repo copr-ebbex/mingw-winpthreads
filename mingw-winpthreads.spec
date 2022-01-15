@@ -1,3 +1,4 @@
+%global mingw_build_ucrt64 1
 %{?mingw_package_header}
 
 #%%global snapshot_date 20160204
@@ -7,12 +8,15 @@
 
 #%%global pre rc2
 
+# Set this to zero when mingw-gcc bootstrap is completed
+%global bootstrap 1
+
 # Run the testsuite
 %global enable_tests 0
 
 Name:           mingw-winpthreads
 Version:        9.0.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        MinGW pthread library
 
 # The main license of winpthreads is MIT, but parts of this library
@@ -34,10 +38,15 @@ Source0:        http://downloads.sourceforge.net/mingw-w64/mingw-w64-v%{version}
 BuildArch:      noarch
 
 BuildRequires: make
-BuildRequires:  mingw32-filesystem >= 95
-BuildRequires:  mingw64-filesystem >= 95
+BuildRequires:  mingw32-filesystem >= 133
+BuildRequires:  mingw64-filesystem >= 133
+BuildRequires:  ucrt64-filesystem >= 133
 BuildRequires:  mingw32-gcc-c++
 BuildRequires:  mingw64-gcc-c++
+BuildRequires:  ucrt64-gcc-c++
+BuildRequires:  mingw32-crt
+BuildRequires:  mingw64-crt
+BuildRequires:  ucrt64-crt
 
 %if 0%{?enable_tests}
 BuildRequires:  wine-wow
@@ -118,6 +127,29 @@ Provides:       mingw64-pthreads-static = 2.8.0-25.20110511cvs
 %description -n mingw64-winpthreads-static
 Static version of the MinGW Windows pthreads library.
 
+%package -n ucrt64-winpthreads
+Summary:        MinGW pthread library for the win64 target
+
+%description -n ucrt64-winpthreads
+The POSIX 1003.1-2001 standard defines an application programming
+interface (API) for writing multithreaded applications. This interface
+is known more commonly as pthreads. A good number of modern operating
+systems include a threading library of some kind: Solaris (UI)
+threads, Win32 threads, DCE threads, DECthreads, or any of the draft
+revisions of the pthreads standard. The trend is that most of these
+systems are slowly adopting the pthreads standard API, with
+application developers following suit to reduce porting woes.
+
+Win32 does not, and is unlikely to ever, support pthreads
+natively. This project seeks to provide a freely available and
+high-quality solution to this problem.
+
+%package -n ucrt64-winpthreads-static
+Summary:        Static version of the MinGW Windows pthreads library
+Requires:       ucrt64-winpthreads = %{version}-%{release}
+
+%description -n ucrt64-winpthreads-static
+Static version of the MinGW Windows pthreads library.
 
 %?mingw_debug_package
 
@@ -135,6 +167,15 @@ unzip %{S:0}
 
 
 %build
+%if 0%{bootstrap}
+    MINGW32_CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions"
+    MINGW32_LDFLAGS=" "
+    MINGW64_CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions"
+    MINGW64_LDFLAGS=" "
+    UCRT64_CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions"
+    UCRT64_LDFLAGS=" "
+%endif
+
 pushd mingw-w64-libraries/winpthreads
     %mingw_configure
     %mingw_make_build
@@ -206,8 +247,29 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 %{mingw64_libdir}/libwinpthread.a
 %{mingw64_libdir}/libpthread.a
 
+# ucrt64
+%files -n ucrt64-winpthreads
+%license COPYING
+%{ucrt64_bindir}/libwinpthread-1.dll
+%{ucrt64_libdir}/libwinpthread.dll.a
+%{ucrt64_libdir}/libpthread.dll.a
+%{ucrt64_includedir}/pthread.h
+%{ucrt64_includedir}/pthread_compat.h
+%{ucrt64_includedir}/pthread_signal.h
+%{ucrt64_includedir}/pthread_time.h
+%{ucrt64_includedir}/pthread_unistd.h
+%{ucrt64_includedir}/sched.h
+%{ucrt64_includedir}/semaphore.h
+
+%files -n ucrt64-winpthreads-static
+%{ucrt64_libdir}/libwinpthread.a
+%{ucrt64_libdir}/libpthread.a
+
 
 %changelog
+* Wed Feb 23 2022 Marc-André Lureau <marcandre.lureau@redhat.com> - 9.0.0-4
+- Add ucrt64 target (bootstrap=1)
+
 * Thu Jan 20 2022 Fedora Release Engineering <releng@fedoraproject.org> - 9.0.0-3
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_36_Mass_Rebuild
 
