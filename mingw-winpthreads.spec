@@ -1,22 +1,12 @@
 %global mingw_build_ucrt64 1
 %{?mingw_package_header}
 
-#%%global snapshot_date 20160204
-#%%global snapshot_rev 38410ad06264949efcb331f7a63575c6be31c5e4
-#%%global snapshot_rev_short %(echo %snapshot_rev | cut -c1-6)
-#%%global branch trunk
-
-#%%global pre rc2
-
-# Set this to zero when mingw-gcc bootstrap is completed
-%global bootstrap 0
-
 # Run the testsuite
 %global enable_tests 0
 
 Name:           mingw-winpthreads
 Version:        10.0.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        MinGW pthread library
 
 # The main license of winpthreads is MIT, but parts of this library
@@ -24,28 +14,21 @@ Summary:        MinGW pthread library
 # http://locklessinc.com/articles/pthreads_on_windows/
 License:        MIT and BSD
 URL:            http://mingw-w64.sourceforge.net/
-%if 0%{?snapshot_date}
-# To regenerate a snapshot:
-# Use your regular webbrowser to open https://sourceforge.net/p/mingw-w64/mingw-w64/ci/%{snapshot_rev}/tarball
-# This triggers the SourceForge instructure to generate a snapshot
-# After that you can pull in the archive with:
-# spectool -g mingw-headers.spec
-Source0:        http://sourceforge.net/code-snapshots/git/m/mi/mingw-w64/mingw-w64.git/mingw-w64-mingw-w64-%{snapshot_rev}.zip
-%else
 Source0:        http://downloads.sourceforge.net/mingw-w64/mingw-w64-v%{version}%{?pre:-%{pre}}.tar.bz2
-%endif
 
 BuildArch:      noarch
 
-BuildRequires: make
+BuildRequires:  make
 BuildRequires:  mingw32-filesystem >= 133
-BuildRequires:  mingw64-filesystem >= 133
-BuildRequires:  ucrt64-filesystem >= 133
 BuildRequires:  mingw32-gcc-c++
-BuildRequires:  mingw64-gcc-c++
-BuildRequires:  ucrt64-gcc-c++
 BuildRequires:  mingw32-crt
+
+BuildRequires:  mingw64-filesystem >= 133
+BuildRequires:  mingw64-gcc-c++
 BuildRequires:  mingw64-crt
+
+BuildRequires:  ucrt64-filesystem >= 133
+BuildRequires:  ucrt64-gcc-c++
 BuildRequires:  ucrt64-crt
 
 %if 0%{?enable_tests}
@@ -67,12 +50,10 @@ Win32 does not, and is unlikely to ever, support pthreads
 natively. This project seeks to provide a freely available and
 high-quality solution to this problem.
 
+
 # Win32
 %package -n mingw32-winpthreads
 Summary:        MinGW pthread library for the win32 target
-Obsoletes:      mingw32-pthreads < 2.8.0-25.20110511cvs
-Provides:       mingw32-pthreads = 2.8.0-25.20110511cvs
-Conflicts:      mingw32-headers < 2.0.999-0.22.trunk.20130428
 
 %description -n mingw32-winpthreads
 The POSIX 1003.1-2001 standard defines an application programming
@@ -88,21 +69,19 @@ Win32 does not, and is unlikely to ever, support pthreads
 natively. This project seeks to provide a freely available and
 high-quality solution to this problem.
 
+
 %package -n mingw32-winpthreads-static
 Summary:        Static version of the MinGW Windows pthreads library
 Requires:       mingw32-winpthreads = %{version}-%{release}
-Obsoletes:      mingw32-pthreads-static < 2.8.0-25.20110511cvs
-Provides:       mingw32-pthreads-static = 2.8.0-25.20110511cvs
 
 %description -n mingw32-winpthreads-static
 Static version of the MinGW Windows pthreads library.
+
 
 # Win64
 %package -n mingw64-winpthreads
 Summary:        MinGW pthread library for the win64 target
 Obsoletes:      mingw64-pthreads < 2.8.0-25.20110511cvs
-Provides:       mingw64-pthreads = 2.8.0-25.20110511cvs
-Conflicts:      mingw64-headers < 2.0.999-0.22.trunk.20130428
 
 %description -n mingw64-winpthreads
 The POSIX 1003.1-2001 standard defines an application programming
@@ -118,14 +97,14 @@ Win32 does not, and is unlikely to ever, support pthreads
 natively. This project seeks to provide a freely available and
 high-quality solution to this problem.
 
+
 %package -n mingw64-winpthreads-static
 Summary:        Static version of the MinGW Windows pthreads library
 Requires:       mingw64-winpthreads = %{version}-%{release}
-Obsoletes:      mingw64-pthreads-static < 2.8.0-25.20110511cvs
-Provides:       mingw64-pthreads-static = 2.8.0-25.20110511cvs
 
 %description -n mingw64-winpthreads-static
 Static version of the MinGW Windows pthreads library.
+
 
 %package -n ucrt64-winpthreads
 Summary:        MinGW pthread library for the win64 target
@@ -144,6 +123,7 @@ Win32 does not, and is unlikely to ever, support pthreads
 natively. This project seeks to provide a freely available and
 high-quality solution to this problem.
 
+
 %package -n ucrt64-winpthreads-static
 Summary:        Static version of the MinGW Windows pthreads library
 Requires:       ucrt64-winpthreads = %{version}-%{release}
@@ -151,39 +131,33 @@ Requires:       ucrt64-winpthreads = %{version}-%{release}
 %description -n ucrt64-winpthreads-static
 Static version of the MinGW Windows pthreads library.
 
-%?mingw_debug_package
+%{?mingw_debug_package}
 
 
 %prep
-%if 0%{?snapshot_date}
-rm -rf mingw-w64-v%{version}
-mkdir mingw-w64-v%{version}
-cd mingw-w64-v%{version}
-unzip %{S:0}
-%autosetup -p1 -D -T -n mingw-w64-v%{version}/mingw-w64-mingw-w64-%{snapshot_rev}
-%else
 %autosetup -p1 -n mingw-w64-v%{version}%{?pre:-%{pre}}
-%endif
 
 
 %build
-%if 0%{bootstrap}
-    MINGW32_CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions"
-    MINGW32_LDFLAGS=" "
-    MINGW64_CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions"
-    MINGW64_LDFLAGS=" "
-    UCRT64_CFLAGS="-O2 -g -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions"
-    UCRT64_LDFLAGS=" "
-%endif
-
 pushd mingw-w64-libraries/winpthreads
+    # Filter out -fstack-protector and -lssp from LDFLAGS as libssp is not yet potentially built with the bootstrap gcc
+    MINGW32_LDFLAGS="`echo %{mingw32_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
+    MINGW64_LDFLAGS="`echo %{mingw64_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
+    UCRT64_LDFLAGS="`echo %{ucrt64_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
     %mingw_configure
     %mingw_make_build
 popd
 
 
-%if 0%{?enable_tests}
+%install
+pushd mingw-w64-libraries/winpthreads
+    %mingw_make_install
+popd
+# Drop all .la files
+find %{buildroot} -name "*.la" -delete
 
+
+%if 0%{?enable_tests}
 %check
 # Prepare a wine prefix
 export WINEPREFIX=/tmp/wine-winpthreads
@@ -198,17 +172,7 @@ popd
 # Clean up the wine prefix
 wineserver --kill || :
 rm -rf /tmp/wine-winpthreads
-
 %endif
-
-
-%install
-pushd mingw-w64-libraries/winpthreads
-    %mingw_make_install
-popd
-
-# Drop all .la files
-find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 # Win32
@@ -267,6 +231,10 @@ find $RPM_BUILD_ROOT -name "*.la" -delete
 
 
 %changelog
+* Wed May 04 2022 Sandro Mani <manisandro@gmail.com> - 10.0.0-2
+- Rebuild for standard dll provides move to mingw-crt
+- Spec cleanups
+
 * Tue Apr 26 2022 Sandro Mani <manisandro@gmail.com> - 10.0.0-1
 - Update to 10.0.0
 
