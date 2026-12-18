@@ -1,4 +1,5 @@
 %global mingw_build_ucrt64 1
+%global mingw_build_ucrtarm64 1
 %{?mingw_package_header}
 
 # Run the testsuite
@@ -6,7 +7,7 @@
 
 Name:           mingw-winpthreads
 Version:        14.0.0
-Release:        3%{?dist}
+Release:        3.1%{?dist}
 Summary:        MinGW pthread library
 
 # The main license of winpthreads is MIT, but parts of this library
@@ -33,6 +34,19 @@ BuildRequires:  mingw64-crt
 BuildRequires:  ucrt64-filesystem >= 133
 BuildRequires:  ucrt64-gcc-c++
 BuildRequires:  ucrt64-crt
+
+# There is no gcc-c++ for the Windows on ARM64 target: GNU binutils has no
+# usable AArch64 PE/COFF support, so the toolchain is clang, lld and the llvm-*
+# tools, reached through the aarch64-w64-mingw32-* drivers in ucrtarm64-clang.
+# The headers and the CRT therefore have to be asked for explicitly, as the
+# other targets get them through mingwXX-gcc-c++.
+BuildRequires:  ucrtarm64-filesystem >= 152
+BuildRequires:  ucrtarm64-clang
+BuildRequires:  ucrtarm64-headers
+BuildRequires:  ucrtarm64-crt
+# The drivers always link -rtlib=compiler-rt, so the builtins have to be
+# present even for a pure C DLL (__chkstk comes from there on AArch64).
+BuildRequires:  ucrtarm64-compiler-rt >= 22.1.8
 
 %if 0%{?enable_tests}
 BuildRequires:  wine-wow
@@ -134,6 +148,33 @@ Requires:       ucrt64-winpthreads = %{version}-%{release}
 %description -n ucrt64-winpthreads-static
 Static version of the MinGW Windows pthreads library.
 
+
+# Windows on ARM64
+%package -n ucrtarm64-winpthreads
+Summary:        MinGW pthread library for the Windows on ARM64 target
+
+%description -n ucrtarm64-winpthreads
+The POSIX 1003.1-2001 standard defines an application programming
+interface (API) for writing multithreaded applications. This interface
+is known more commonly as pthreads. A good number of modern operating
+systems include a threading library of some kind: Solaris (UI)
+threads, Win32 threads, DCE threads, DECthreads, or any of the draft
+revisions of the pthreads standard. The trend is that most of these
+systems are slowly adopting the pthreads standard API, with
+application developers following suit to reduce porting woes.
+
+Win32 does not, and is unlikely to ever, support pthreads
+natively. This project seeks to provide a freely available and
+high-quality solution to this problem.
+
+
+%package -n ucrtarm64-winpthreads-static
+Summary:        Static version of the MinGW Windows pthreads library
+Requires:       ucrtarm64-winpthreads = %{version}-%{release}
+
+%description -n ucrtarm64-winpthreads-static
+Static version of the MinGW Windows pthreads library.
+
 %{?mingw_debug_package}
 
 
@@ -147,6 +188,11 @@ pushd mingw-w64-libraries/winpthreads
     MINGW32_LDFLAGS="`echo %{mingw32_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
     MINGW64_LDFLAGS="`echo %{mingw64_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
     UCRT64_LDFLAGS="`echo %{ucrt64_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
+    # --unwindlib=none: the driver's -unwindlib=libunwind precedes "$@" and
+    # the last occurrence wins; libunwind is built after this package, and
+    # winpthreads is pure C and needs no unwinder.  Two dashes: libtool only
+    # forwards the --unwindlib=* spelling to the link.
+    UCRTARM64_LDFLAGS="%{ucrtarm64_ldflags} --unwindlib=none"
     %mingw_configure
     %mingw_make_build
 popd
@@ -160,8 +206,8 @@ popd
 find %{buildroot} -name "*.la" -delete
 
 
-%if 0%{?enable_tests}
 %check
+%if 0%{?enable_tests}
 # Prepare a wine prefix
 export WINEPREFIX=/tmp/wine-winpthreads
 mkdir $WINEPREFIX
@@ -175,6 +221,82 @@ popd
 # Clean up the wine prefix
 wineserver --kill || :
 rm -rf /tmp/wine-winpthreads
+%endif
+
+%if 0%{?mingw_build_ucrtarm64} == 1
+# Verify the ucrtarm64 result rather than trust it: the first DLL linked with
+# the clang/lld toolchain.  Only llvm-* tools below; GNU nm/ar/objdump
+# silently mis-read aarch64 PE/COFF.  %%check runs after the BRP passes.
+
+# 1. The DLL really is a Windows ARM64 PE.
+%{ucrtarm64_objdump} -f %{buildroot}%{ucrtarm64_bindir}/libwinpthread-1.dll
+%{ucrtarm64_objdump} -f %{buildroot}%{ucrtarm64_bindir}/libwinpthread-1.dll \
+    | grep -q 'file format coff-arm64'
+
+# 2. Every shipped archive still carries its ar symbol index.
+for a in %{buildroot}%{ucrtarm64_libdir}/libwinpthread.a \
+         %{buildroot}%{ucrtarm64_libdir}/libpthread.a \
+         %{buildroot}%{ucrtarm64_libdir}/libwinpthread.dll.a \
+         %{buildroot}%{ucrtarm64_libdir}/libpthread.dll.a ; do
+    magic=$(od -A n -t x1 -N 10 "$a" | tr -d ' \n')
+    echo "archive $a: header $magic"
+    test "$magic" = "213c617263683e0a2f20"
+    %{ucrtarm64_nm} --print-armap "$a" | grep "pthread_create in "
+done
+
+# 3. Link test: a pthread consumer has to compile and link against what is
+#    about to be packaged, both against the import library and statically.
+#    The executables cannot be run here (x86_64 host, ARM64 PE), so only the
+#    link and the resulting file format are checked.  -unwindlib=none for the
+#    same reason as in %%build.
+armcheck=%{_builddir}/ucrtarm64-winpthreads-check
+rm -rf $armcheck
+mkdir -p $armcheck
+cat > $armcheck/t.c <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+
+static void *worker (void *arg)
+{
+  return arg;
+}
+
+int main (void)
+{
+  pthread_t th;
+  void *ret = NULL;
+
+  if (pthread_create (&th, NULL, worker, (void *) 0x2a) != 0)
+    return 1;
+  if (pthread_join (th, &ret) != 0)
+    return 1;
+  printf ("%%p\n", ret);
+  return ret == (void *) 0x2a ? 0 : 1;
+}
+EOF
+
+# Shared: -lpthread resolves to libpthread.dll.a -> libwinpthread-1.dll.
+%{ucrtarm64_cc} -unwindlib=none -I%{buildroot}%{ucrtarm64_includedir} $armcheck/t.c \
+    -L%{buildroot}%{ucrtarm64_libdir} -lpthread -o $armcheck/t.exe
+%{ucrtarm64_objdump} -f $armcheck/t.exe
+%{ucrtarm64_objdump} -f $armcheck/t.exe | grep -q 'file format coff-arm64'
+%{ucrtarm64_objdump} -p $armcheck/t.exe | grep -i 'libwinpthread-1.dll'
+
+# Static: the same program against ucrtarm64-winpthreads-static, which must
+# not end up importing the DLL.  Capture the imports first: under "!" a
+# crashed objdump would count as "pattern absent" and pass.
+%{ucrtarm64_cc} -unwindlib=none -I%{buildroot}%{ucrtarm64_includedir} $armcheck/t.c \
+    -L%{buildroot}%{ucrtarm64_libdir} -Wl,-Bstatic -lpthread -Wl,-Bdynamic \
+    -o $armcheck/t-static.exe
+%{ucrtarm64_objdump} -f $armcheck/t-static.exe
+%{ucrtarm64_objdump} -f $armcheck/t-static.exe | grep -q 'file format coff-arm64'
+imports=$(%{ucrtarm64_objdump} -p $armcheck/t-static.exe)
+if echo "$imports" | grep -qi 'libwinpthread-1.dll'; then
+    echo "ERROR: the static link imports libwinpthread-1.dll" >&2
+    exit 1
+fi
+
+rm -rf "$armcheck"
 %endif
 
 
@@ -232,8 +354,29 @@ rm -rf /tmp/wine-winpthreads
 %{ucrt64_libdir}/libwinpthread.a
 %{ucrt64_libdir}/libpthread.a
 
+# Windows on ARM64
+%files -n ucrtarm64-winpthreads
+%license COPYING
+%{ucrtarm64_bindir}/libwinpthread-1.dll
+%{ucrtarm64_libdir}/libwinpthread.dll.a
+%{ucrtarm64_libdir}/libpthread.dll.a
+%{ucrtarm64_includedir}/pthread.h
+%{ucrtarm64_includedir}/pthread_compat.h
+%{ucrtarm64_includedir}/pthread_signal.h
+%{ucrtarm64_includedir}/pthread_time.h
+%{ucrtarm64_includedir}/pthread_unistd.h
+%{ucrtarm64_includedir}/sched.h
+%{ucrtarm64_includedir}/semaphore.h
+
+%files -n ucrtarm64-winpthreads-static
+%{ucrtarm64_libdir}/libwinpthread.a
+%{ucrtarm64_libdir}/libpthread.a
+
 
 %changelog
+* Fri Dec 18 2026 Erik Berg <fedora@slipsprogrammor.no> - 14.0.0-3.1
+- Add winpthreads for the Windows on ARM64 target
+
 * Tue Oct 20 2026 Sandro Mani <manisandro@gmail.com> - 14.0.0-3
 - Add clear_tls.patch
 
