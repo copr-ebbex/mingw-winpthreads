@@ -1,5 +1,10 @@
 %global mingw_build_ucrt64 1
 %global mingw_build_ucrtarm64 1
+# win32/win64 build with the clang supplement drivers: the qemu-ga MSI ships
+# this DLL from clang/compiler-rt toolchain sysroots, where the GNU runtime
+# DLLs do not exist, so nothing shipped here may import them.
+%global mingw_toolchain_win32 clang
+%global mingw_toolchain_win64 clang
 %{?mingw_package_header}
 
 # Run the testsuite
@@ -7,7 +12,7 @@
 
 Name:           mingw-winpthreads
 Version:        14.0.0
-Release:        3.1%{?dist}
+Release:        3.2%{?dist}
 Summary:        MinGW pthread library
 
 # The main license of winpthreads is MIT, but parts of this library
@@ -23,13 +28,25 @@ Patch0:         clear_tls.patch
 BuildArch:      noarch
 
 BuildRequires:  make
-BuildRequires:  mingw32-filesystem >= 133
-BuildRequires:  mingw32-gcc-c++
+# The win32/win64 clang columns dispatch to the supplement drivers only from
+# 152-1.9 on; older macros would silently build against libgcc.  The headers
+# must be named: mingw32-gcc-c++ used to pull them in.
+BuildRequires:  mingw32-filesystem >= 152-1.9
+BuildRequires:  mingw32-clang
+BuildRequires:  mingw32-binutils
+BuildRequires:  mingw32-headers
 BuildRequires:  mingw32-crt
+BuildRequires:  mingw32-compiler-rt >= 22.1.8
 
-BuildRequires:  mingw64-filesystem >= 133
-BuildRequires:  mingw64-gcc-c++
+BuildRequires:  mingw64-filesystem >= 152-1.9
+BuildRequires:  mingw64-clang
+BuildRequires:  mingw64-binutils
+BuildRequires:  mingw64-headers
 BuildRequires:  mingw64-crt
+BuildRequires:  mingw64-compiler-rt >= 22.1.8
+# llvm-windres, standing in for GNU windres on the clang columns (GNU windres
+# preprocesses by invoking <triplet>-gcc, which is not installed).
+BuildRequires:  llvm
 
 BuildRequires:  ucrt64-filesystem >= 133
 BuildRequires:  ucrt64-gcc-c++
@@ -183,15 +200,29 @@ Static version of the MinGW Windows pthreads library.
 
 
 %build
+# GNU windres preprocesses .rc files by invoking <triplet>-gcc, which is not
+# installed for the clang-driven win32/win64 columns.  llvm-windres is a
+# drop-in windres that preprocesses with clang instead; it needs the target
+# spelled out, and configure's RC must be one word, so wrap it per target.
+for t in i686-w64-mingw32 x86_64-w64-mingw32 ; do
+    printf '#!/bin/sh\nexec llvm-windres --target=%%s "$@"\n' $t \
+        > %{_builddir}/$t-windres-clang
+    chmod +x %{_builddir}/$t-windres-clang
+done
+
 pushd mingw-w64-libraries/winpthreads
     # Filter out -fstack-protector and -lssp from LDFLAGS as libssp is not yet potentially built with the bootstrap gcc
-    MINGW32_LDFLAGS="`echo %{mingw32_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
-    MINGW64_LDFLAGS="`echo %{mingw64_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
     UCRT64_LDFLAGS="`echo %{ucrt64_ldflags} | sed 's|-fstack-protector||' | sed 's|-lssp||'`"
-    # --unwindlib=none: the driver's -unwindlib=libunwind precedes "$@" and
-    # the last occurrence wins; libunwind is built after this package, and
-    # winpthreads is pure C and needs no unwinder.  Two dashes: libtool only
-    # forwards the --unwindlib=* spelling to the link.
+    MINGW32_CONFIGURE_ARGS="RC=%{_builddir}/i686-w64-mingw32-windres-clang"
+    MINGW64_CONFIGURE_ARGS="RC=%{_builddir}/x86_64-w64-mingw32-windres-clang"
+    # --unwindlib=none: the clang drivers' -unwindlib=libunwind precedes "$@"
+    # and the last occurrence wins; winpthreads is pure C, needs no unwinder,
+    # and must not wait for (or import) libunwind.  Two dashes: libtool only
+    # forwards the --unwindlib=* spelling to the link.  The win32/win64
+    # macro ldflags are empty under the clang columns, so the override is the
+    # whole value there.
+    MINGW32_LDFLAGS="--unwindlib=none"
+    MINGW64_LDFLAGS="--unwindlib=none"
     UCRTARM64_LDFLAGS="%{ucrtarm64_ldflags} --unwindlib=none"
     %mingw_configure
     %mingw_make_build
@@ -299,6 +330,78 @@ fi
 rm -rf "$armcheck"
 %endif
 
+# The win32/win64 DLLs are now linked with the clang supplement drivers, and
+# the qemu-ga MSI ships them from sysroots where the GNU runtime DLLs do not
+# exist: nothing here may import libgcc, libssp or libunwind.  A pthread
+# consumer must still link through the same drivers.
+wincheck=%{_builddir}/win-winpthreads-check
+rm -rf $wincheck
+mkdir -p $wincheck
+cat > $wincheck/t.c <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+
+static void *worker (void *arg)
+{
+  return arg;
+}
+
+int main (void)
+{
+  pthread_t th;
+  void *ret = NULL;
+
+  if (pthread_create (&th, NULL, worker, (void *) 0x2a) != 0)
+    return 1;
+  if (pthread_join (th, &ret) != 0)
+    return 1;
+  printf ("%%p\n", ret);
+  return ret == (void *) 0x2a ? 0 : 1;
+}
+EOF
+
+for t in i686-w64-mingw32 x86_64-w64-mingw32 ; do
+  case $t in
+    i686-*)
+      wlibdir=%{buildroot}%{mingw32_libdir}
+      wbindir=%{buildroot}%{mingw32_bindir}
+      wincdir=%{buildroot}%{mingw32_includedir}
+      peformat=pei-i386
+      ;;
+    x86_64-*)
+      wlibdir=%{buildroot}%{mingw64_libdir}
+      wbindir=%{buildroot}%{mingw64_bindir}
+      wincdir=%{buildroot}%{mingw64_includedir}
+      peformat=pei-x86-64
+      ;;
+  esac
+
+  # 1. The DLL is the right PE and imports no GNU runtime or unwinder DLL.
+  #    Capture first: under "if" a crashed objdump counts as pattern-absent.
+  $t-objdump -f $wbindir/libwinpthread-1.dll | grep -q "file format $peformat"
+  imports=$($t-objdump -p $wbindir/libwinpthread-1.dll | grep 'DLL Name' || :)
+  echo "$t libwinpthread-1.dll imports: $imports"
+  if echo "$imports" | grep -qiE 'libgcc|libssp|libunwind'; then
+    echo "ERROR: $t libwinpthread-1.dll imports a GNU runtime or unwinder DLL" >&2
+    exit 1
+  fi
+
+  # 2. A pthread consumer links through the clang drivers, shared and static.
+  $t-clang --unwindlib=none -I$wincdir $wincheck/t.c \
+      -L$wlibdir -lpthread -o $wincheck/t-$t.exe
+  $t-objdump -f $wincheck/t-$t.exe | grep -q "file format $peformat"
+  $t-objdump -p $wincheck/t-$t.exe | grep -i 'libwinpthread-1.dll'
+
+  $t-clang --unwindlib=none -I$wincdir $wincheck/t.c \
+      -L$wlibdir -Wl,-Bstatic -lpthread -Wl,-Bdynamic -o $wincheck/t-static-$t.exe
+  imports=$($t-objdump -p $wincheck/t-static-$t.exe)
+  if echo "$imports" | grep -qi 'libwinpthread-1.dll'; then
+    echo "ERROR: the $t static link imports libwinpthread-1.dll" >&2
+    exit 1
+  fi
+done
+rm -rf "$wincheck"
+
 
 # Win32
 %files -n mingw32-winpthreads
@@ -374,6 +477,13 @@ rm -rf "$armcheck"
 
 
 %changelog
+* Fri Dec 18 2026 Erik Berg <fedora@slipsprogrammor.no> - 14.0.0-3.2
+- Build the win32 and win64 targets with the clang supplement drivers:
+  the qemu-ga MSI ships libwinpthread-1.dll from clang/compiler-rt
+  toolchain sysroots, where the GNU runtime DLLs do not exist
+- New checks assert the x86 DLLs import no libgcc, libssp or libunwind,
+  and link a pthread consumer through the same drivers
+
 * Fri Dec 18 2026 Erik Berg <fedora@slipsprogrammor.no> - 14.0.0-3.1
 - Add winpthreads for the Windows on ARM64 target
 
